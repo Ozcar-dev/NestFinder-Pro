@@ -1,0 +1,82 @@
+# Render Blueprint — NestFinder API
+#
+# Connect this repo in Render: New + -> Blueprint -> pick this repo.
+# Render reads this file and creates the web service with the env vars below.
+#
+# Read the deployment section of README.md before connecting — MongoDB Atlas
+# must whitelist Render's IPs or the very first deploy will hang on connection.
+
+services:
+  - type: web
+    name: nestfinder-api
+    runtime: node
+    plan: free
+
+    # npm ci installs from the lockfile; --include=dev forces typescript and
+    # @types/node even if NODE_ENV=production leaks into the build step.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+
+    # /api/health is defined in server.ts; used for uptime checks and deploy
+    # status, so a broken boot shows up as failed instead of live-but-dead.
+    healthCheckPath: /api/health
+
+    envVars:
+      # required: development keeps pretty logs locally, production ships JSON
+      - key: NODE_ENV
+        value: production
+
+      # Render's default Node is older than 22. TypeScript 6 and @types/node 25
+      # only work on 22+, so without this the build dies with:
+      #   TS2688: Cannot find type definition file for 'node'.
+      - key: NODE_VERSION
+        value: "22"
+
+      # Required by keys.ts — the process refuses to boot without these two.
+      # MONGODB_URI: paste your Atlas string (include /nestfinder at the end).
+      - key: MONGODB_URI
+        sync: false
+      # Generated once by Render. Regenerating it invalidates every login.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # Where the frontend runs. Set this once the site is on Vercel, or the
+      # API will answer CORS requests from nowhere but localhost.
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+      # Email (Brevo) — required for signup to work at all
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+      # Images (Cloudinary)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+      # Cache (Memcachier). Leave unset and the API uses its in-memory cache.
+      - key: MEMCACHIER_SERVERS
+        sync: false
+      - key: MEMCACHIER_USERNAME
+        sync: false
+      - key: MEMCACHIER_PASSWORD
+        sync: false
+
+      # Set these on Render only if you run `npm run seed:admin` against the
+      # production database. Once: Render Shell -> npm run seed:admin
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+      - key: PORT
+        value: "10000"
+      - key: LOG_LEVEL
+        value: info
